@@ -1,0 +1,31 @@
+name: kg-eduone-workshop
+version: 1.0.0
+schema: v1
+
+models:
+  # 채팅 / 코드 편집 / Agent 모드용
+  - name: chat-model
+    provider: openai
+    model: openai/gpt-5-mini          # 예: gpt-4o
+    apiBase: https://mlapi.run/ec6741df-87b6-4eb2-8db5-142337cd29a8/v1      # 예: https://api.elice.io/v1
+    apiKey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3ODMzMTEwNDQsIm5iZiI6MTc4MzMxMTA0NCwiZXhwIjoxNzgzNTIyNzk5LCJrZXlfaWQiOiI4YWI0MmE2Yi0zNDZlLTRmNDQtOTAwMC03YmI4Y2NiM2Q5YmYifQ.KSN9XuYgOzEYrWJ26K3s-lGGw-jnJnRIXSL5di7NHbk
+    roles:
+      - chat
+      - edit
+      - apply
+
+  # 자동완성용 (인라인 코드 제안, Copilot의 ghost text 역할)
+  - name: autocomplete-model
+    provider: openai
+    model: openai/gpt-5-mini            # 자동완성은 응답속도가 중요하므로 가벼운 모델 권장
+    apiBase: https://mlapi.run/ec6741df-87b6-4eb2-8db5-142337cd29a8/v1      # 예: https://api.elice.io/v1
+    apiKey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3ODMzMTEwNDQsIm5iZiI6MTc4MzMxMTA0NCwiZXhwIjoxNzgzNTIyNzk5LCJrZXlfaWQiOiI4YWI0MmE2Yi0zNDZlLTRmNDQtOTAwMC03YmI4Y2NiM2Q5YmYifQ.KSN9XuYgOzEYrWJ26K3s-lGGw-jnJnRIXSL5di7NHbk
+    roles:
+      - autocomplete
+
+context:
+  - provider: code
+  - provider: docs
+  - provider: diff
+  - provider: terminal
+  - provider: problems

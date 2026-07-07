@@ -5,9 +5,9 @@ from pathlib import Path
 # ============================================================
 # 엘리스 API 설정
 # ============================================================
-API_KEY = "YOUR_ELICE_API_KEY"   # 발급받은 API 키로 교체하세요
-BASE_URL = "YOUR_ELICE_BASE_URL" # 엘리스 플랫폼 base_url로 교체하세요
-MODEL = "YOUR_MODEL_NAME"        # 사용할 모델명으로 교체하세요
+API_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3ODMzMTEwNDQsIm5iZiI6MTc4MzMxMTA0NCwiZXhwIjoxNzgzNTIyNzk5LCJrZXlfaWQiOiI4YWI0MmE2Yi0zNDZlLTRmNDQtOTAwMC03YmI4Y2NiM2Q5YmYifQ.KSN9XuYgOzEYrWJ26K3s-lGGw-jnJnRIXSL5di7NHbk"   # 발급받은 API 키로 교체하세요
+BASE_URL = "https://mlapi.run/ec6741df-87b6-4eb2-8db5-142337cd29a8/v1" # 엘리스 플랫폼 base_url로 교체하세요
+MODEL = "openai/gpt-5-mini"        # 사용할 모델명으로 교체하세요
 
 client = OpenAI(
     api_key=API_KEY,

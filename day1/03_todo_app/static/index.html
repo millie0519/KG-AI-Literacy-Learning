@@ -1,0 +1,438 @@
+<!-- static/index.html -->
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>todo-app</title>
+  <style>
+    :root{
+      --bg:#f3f4f6;
+      --card:#ffffff;
+      --accent:#2563eb;
+      --muted:#6b7280;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+      background:var(--bg);
+      color:#111827;
+      display:flex;
+      align-items:flex-start;
+      justify-content:center;
+      padding:40px 16px;
+    }
+    .container{
+      width:100%;
+      max-width:720px;
+    }
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      margin-bottom:16px;
+    }
+    h1{margin:0;font-size:1.25rem}
+    .input-row{
+      display:flex;
+      gap:8px;
+      margin-bottom:8px;
+      align-items:center;
+    }
+    input[type="text"]{
+      flex:1;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid #e5e7eb;
+      background:var(--card);
+      font-size:1rem;
+      outline:none;
+    }
+    select{
+      padding:8px 10px;
+      border-radius:8px;
+      border:1px solid #e5e7eb;
+      background:var(--card);
+    }
+    button{
+      padding:10px 14px;
+      background:var(--accent);
+      color:white;
+      border:none;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:600;
+    }
+    button:disabled{
+      opacity:0.6;
+      cursor:not-allowed;
+    }
+    .card{
+      background:var(--card);
+      padding:12px;
+      border-radius:10px;
+      box-shadow:0 1px 2px rgba(0,0,0,0.04);
+      margin-bottom:8px;
+      display:flex;
+      align-items:center;
+      gap:12px;
+    }
+    .title{
+      flex:1;
+    }
+    .title.done{
+      text-decoration:line-through;
+      color:var(--muted);
+    }
+    .meta{
+      font-size:0.8rem;
+      color:var(--muted);
+    }
+    .right-buttons{
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+    .delete-btn{
+      background:#ef4444;
+      border:none;
+      color:white;
+      padding:6px 8px;
+      border-radius:8px;
+      cursor:pointer;
+    }
+    .empty{
+      text-align:center;
+      padding:28px;
+      color:var(--muted);
+      background:linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.5));
+      border-radius:10px;
+    }
+    .message{
+      margin-top:8px;
+      font-weight:600;
+      display:none;
+    }
+    .priority-badge{
+      padding:4px 8px;
+      border-radius:999px;
+      font-size:0.8rem;
+      color:white;
+      font-weight:700;
+      text-transform:capitalize;
+    }
+    .priority-high{ background:#ef4444; }   /* 빨강 */
+    .priority-medium{ background:#f59e0b; } /* 주황/노랑 */
+    .priority-low{ background:#6b7280; }    /* 회색 */
+    .card .center { display:flex; flex-direction:column; gap:6px; }
+    .inline-edit { display:flex; gap:8px; align-items:center; }
+    .inline-edit input[type="text"]{ flex:1; padding:6px 8px; border-radius:6px; }
+    .inline-edit select{ padding:6px 8px; border-radius:6px; }
+    footer{
+      margin-top:12px;
+      text-align:center;
+      color:var(--muted);
+      font-size:0.85rem;
+    }
+    @media (max-width:480px){
+      .container{padding:0 8px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Todo App</h1>
+      <div class="meta" id="count">로딩...</div>
+    </header>
+
+    <div class="input-row">
+      <input type="text" id="newTitle" placeholder="할 일을 입력하세요" />
+      <select id="newPriority" aria-label="우선순위">
+        <option value="medium" selected>중간</option>
+        <option value="high">높음</option>
+        <option value="low">낮음</option>
+      </select>
+      <button id="addBtn" disabled>추가</button>
+    </div>
+
+    <div id="message" class="message"></div>
+
+    <div id="list"></div>
+
+    <footer>
+      Fetch API + FastAPI + SQLite 예제
+    </footer>
+  </div>
+
+  <script>
+    const api = "/todos";
+    const msgEl = document.getElementById("message");
+    const addBtn = document.getElementById("addBtn");
+    const inputEl = document.getElementById("newTitle");
+    const newPriorityEl = document.getElementById("newPriority");
+    const ALLOWED_PRIORITIES = ["high","medium","low"];
+
+    function showMessage(text, isError = true){
+      if(!text){
+        msgEl.style.display = "none";
+        msgEl.textContent = "";
+        return;
+      }
+      msgEl.style.display = "block";
+      msgEl.textContent = text;
+      msgEl.style.color = isError ? "#b91c1c" : "#16a34a";
+      setTimeout(()=>{ msgEl.style.display = "none"; }, 3500);
+    }
+
+    async function fetchTodos(){
+      try{
+        const res = await fetch(api);
+        if (!res.ok) throw new Error("데이터를 불러오는 중 오류가 발생했습니다.");
+        const data = await res.json();
+        return data.todos || [];
+      }catch(err){
+        console.error(err);
+        showMessage("목록을 불러오지 못했습니다. 새로고침 해보세요.");
+        return [];
+      }
+    }
+
+    function formatDate(iso){
+      try{
+        const d = new Date(iso);
+        return d.toLocaleString();
+      }catch(e){
+        return iso;
+      }
+    }
+
+    function makePriorityBadge(priority){
+      const span = document.createElement("span");
+      span.className = `priority-badge priority-${priority}`;
+      span.textContent = priority;
+      return span;
+    }
+
+    function makeCard(todo){
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = todo.done;
+      checkbox.addEventListener("change", async ()=>{
+        await toggleTodo(todo.id);
+      });
+
+      const center = document.createElement("div");
+      center.style.flex = "1";
+      center.className = "center";
+
+      const title = document.createElement("div");
+      title.className = "title" + (todo.done ? " done" : "");
+      title.textContent = todo.title;
+      title.title = "더블클릭하여 편집";
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = formatDate(todo.created_at);
+
+      const badge = makePriorityBadge(todo.priority || "medium");
+
+      // 인라인 편집 (더블클릭)
+      title.addEventListener("dblclick", () => {
+        const editRow = document.createElement("div");
+        editRow.className = "inline-edit";
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = todo.title;
+        input.maxLength = 500;
+
+        const sel = document.createElement("select");
+        ALLOWED_PRIORITIES.forEach(p=>{
+          const o = document.createElement("option");
+          o.value = p;
+          o.text = p;
+          if (p === (todo.priority || "medium")) o.selected = true;
+          sel.appendChild(o);
+        });
+
+        editRow.appendChild(input);
+        editRow.appendChild(sel);
+
+        center.replaceChild(editRow, title);
+        input.focus();
+
+        async function saveEdit(){
+          const newTitle = input.value.trim();
+          const newPriority = sel.value;
+          if (!newTitle){
+            alert("제목을 비울 수 없습니다.");
+            input.focus();
+            return;
+          }
+          try{
+            const res = await fetch(`${api}/${todo.id}`, {
+              method:"PATCH",
+              headers:{"Content-Type":"application/json"},
+              body: JSON.stringify({ title: newTitle, priority: newPriority })
+            });
+            if (res.status === 400){
+              const err = await res.json().catch(()=>({detail:"잘못된 입력"}));
+              alert(err.detail || "잘못된 요청입니다.");
+              return;
+            }
+            if (res.status === 404){
+              alert("항목을 찾을 수 없습니다.");
+              await render();
+              return;
+            }
+            if (!res.ok) throw new Error("저장 실패");
+            await render();
+          }catch(e){
+            console.error(e);
+            alert("저장 중 오류가 발생했습니다.");
+            await render();
+          }
+        }
+
+        function cancelEdit(){
+          center.replaceChild(title, editRow);
+        }
+
+        input.addEventListener("keydown", (e)=>{
+          if (e.key === "Enter") saveEdit();
+          if (e.key === "Escape") cancelEdit();
+        });
+        input.addEventListener("blur", ()=>{ setTimeout(cancelEdit, 150); });
+      });
+
+      center.appendChild(title);
+      const metaRow = document.createElement("div");
+      metaRow.style.display = "flex";
+      metaRow.style.gap = "8px";
+      metaRow.style.alignItems = "center";
+      metaRow.appendChild(badge);
+      metaRow.appendChild(meta);
+      center.appendChild(metaRow);
+
+      const right = document.createElement("div");
+      right.className = "right-buttons";
+
+      const del = document.createElement("button");
+      del.className = "delete-btn";
+      del.textContent = "삭제";
+      del.addEventListener("click", async ()=>{
+        if (!confirm("삭제하시겠습니까?")) return;
+        await deleteTodo(todo.id);
+      });
+
+      card.appendChild(checkbox);
+      card.appendChild(center);
+      right.appendChild(del);
+      card.appendChild(right);
+      return card;
+    }
+
+    async function render(){
+      const listEl = document.getElementById("list");
+      listEl.innerHTML = "";
+      const todos = await fetchTodos();
+      document.getElementById("count").textContent = `${todos.length}개`;
+      if (todos.length === 0){
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "할 일이 없습니다. 새 항목을 추가하세요.";
+        listEl.appendChild(empty);
+        return;
+      }
+      todos.forEach(t => {
+        listEl.appendChild(makeCard(t));
+      });
+    }
+
+    async function addTodo(){
+      const title = inputEl.value.trim();
+      const priority = newPriorityEl.value || "medium";
+      if (!title) {
+        showMessage("할 일을 입력하세요.");
+        return;
+      }
+      addBtn.disabled = true;
+      try{
+        const res = await fetch(api, {
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({title, priority})
+        });
+        if (res.status === 400){
+          const err = await res.json().catch(()=>({detail:"잘못된 입력"}));
+          showMessage(err.detail || "잘못된 요청입니다.");
+          return;
+        }
+        if (!res.ok) throw new Error("서버 오류");
+        inputEl.value = "";
+        addBtn.disabled = true;
+        await render();
+        showMessage("추가되었습니다.", false);
+      }catch(err){
+        console.error(err);
+        showMessage("추가 중 오류가 발생했습니다.");
+      } finally {
+        addBtn.disabled = inputEl.value.trim().length === 0;
+      }
+    }
+
+    async function toggleTodo(id){
+      try{
+        const res = await fetch(`${api}/${id}`, { method:"PATCH" });
+        if (res.status === 404){
+          showMessage("해당 항목을 찾을 수 없습니다.");
+          await render();
+          return;
+        }
+        if (!res.ok) throw new Error("토글 실패");
+        await render();
+      }catch(err){
+        console.error(err);
+        showMessage("수정 중 오류가 발생했습니다.");
+      }
+    }
+
+    async function deleteTodo(id){
+      try{
+        const res = await fetch(`${api}/${id}`, { method:"DELETE" });
+        if (res.status === 404){
+          showMessage("이미 삭제되었거나 존재하지 않는 항목입니다.");
+          await render();
+          return;
+        }
+        if (!res.ok && res.status !== 204) throw new Error("삭제 실패");
+        await render();
+        showMessage("삭제되었습니다.", false);
+      }catch(err){
+        console.error(err);
+        showMessage("삭제 중 오류가 발생했습니다.");
+      }
+    }
+
+    inputEl.addEventListener("input", () => {
+      addBtn.disabled = inputEl.value.trim().length === 0;
+      if (!addBtn.disabled) showMessage("", false);
+    });
+
+    addBtn.addEventListener("click", addTodo);
+    inputEl.addEventListener("keydown", (e)=>{
+      if (e.key === "Enter") addTodo();
+    });
+
+    (async function init(){
+      addBtn.disabled = inputEl.value.trim().length === 0;
+      await render();
+    })();
+  </script>
+</body>
+</html>
